@@ -154,3 +154,26 @@ To run the server, you can use the command `npm run dev`. This will compile the 
 To work on the web client, clone [audiobookshelf-client-react](https://github.com/audiobookshelf/audiobookshelf-client-react), install its packages, and point `ReactClientPath` in `dev.js` at the clone. `npm run dev` then serves the client with hot reload. See the client's readme for details.
 
 If you are using VSCode, this project includes pre-defined targets. The build task (`ctrl+shift+b` or `cmd+shift+b`) fetches the client. The `Debug server` target in the debug panel (`ctrl+shift+d` or `cmd+shift+d`) runs the server.
+
+### Auto Match New Books
+
+In **Settings → Libraries**, edit a book library and open **Settings**.
+Enable **Auto Match New Books** to run Quick Match with the library's metadata
+provider on new imports. This includes every book in an initial scan. The
+ISBN and ASIN skip rules and the server's overwrite preference apply. Scanning
+existing books does not run Quick Match. The switch defaults to off.
+
+The switch requires the matching React fork. With `audiobookshelf-client-react`
+beside this checkout, run `just docker-local` to build `audiobookshelf:local`
+from both working trees. The standard Docker build still uses the pinned upstream
+client. For a non-Docker build, run `just build-client` and set
+`REACT_CLIENT_PATH` to the absolute path of the client's `dist/client-react`.
+
+### Publishing the fork
+
+Pushing to the server fork's `master` branch builds both forks and publishes
+`ghcr.io/mrdrainplumbing/audiobookshelf:latest` for amd64 and arm64.
+Push the client first when changing both repositories. After a client-only
+change, run **Build and Push Docker Image** manually on the server's
+`master` branch. Each run also publishes a `build-<run number>-<attempt>`
+tag for rollback and records both Git revisions in the image labels.

@@ -1,14 +1,21 @@
 ARG NUSQLITE3_DIR="/usr/local/lib/nusqlite3"
 ARG NUSQLITE3_PATH="${NUSQLITE3_DIR}/libnusqlite3.so"
 
+ARG CLIENT_SOURCE=release
+
 ### STAGE 0: Fetch the pinned React client runtime. ###
-FROM node:24-alpine AS fetch-client
+FROM node:24-alpine AS client-release
 
 WORKDIR /fetch
 COPY package.json /fetch/package.json
 COPY scripts/fetch-client-react-runtime.js /fetch/scripts/fetch-client-react-runtime.js
 RUN node scripts/fetch-client-react-runtime.js --out /out/client-react
 
+# A paired fork build supplies the assembled runtime as a BuildKit context.
+FROM node:24-alpine AS client-local
+COPY --from=react-runtime / /out/client-react/
+
+FROM client-${CLIENT_SOURCE} AS fetch-client
 # Apply the default base path at build time, so a container with the default
 # ROUTER_BASE_PATH doesn't rewrite .next at startup.
 RUN ROUTER_BASE_PATH=/audiobookshelf node --input-type=module -e "\
