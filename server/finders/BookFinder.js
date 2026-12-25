@@ -104,12 +104,14 @@ class BookFinder {
    * @param {string} author
    * @param {number} maxTitleDistance
    * @param {number} maxAuthorDistance
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async getOpenLibResults(title, author, maxTitleDistance, maxAuthorDistance) {
+  async getOpenLibResults(title, author, maxTitleDistance, maxAuthorDistance, onProviderError) {
     var books = await this.openLibrary.searchTitle(title, this.#providerResponseTimeout)
     if (this.verbose) Logger.debug(`OpenLib Book Search Results: ${books.length || 0}`)
     if (books.errorCode) {
+      onProviderError?.(Object.assign(new Error(`Provider search error ${books.errorCode}`), { code: books.errorCode }))
       Logger.error(`OpenLib Search Error ${books.errorCode}`)
       return []
     }
@@ -128,12 +130,14 @@ class BookFinder {
    *
    * @param {string} title
    * @param {string} author
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async getGoogleBooksResults(title, author) {
-    var books = await this.googleBooks.search(title, author, this.#providerResponseTimeout)
+  async getGoogleBooksResults(title, author, onProviderError) {
+    var books = await this.googleBooks.search(title, author, this.#providerResponseTimeout, onProviderError)
     if (this.verbose) Logger.debug(`GoogleBooks Book Search Results: ${books.length || 0}`)
     if (books.errorCode) {
+      onProviderError?.(Object.assign(new Error(`Provider search error ${books.errorCode}`), { code: books.errorCode }))
       Logger.error(`GoogleBooks Search Error ${books.errorCode}`)
       return []
     }
@@ -145,12 +149,14 @@ class BookFinder {
    *
    * @param {string} title
    * @param {string} author
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async getFantLabResults(title, author) {
-    var books = await this.fantLab.search(title, author, this.#providerResponseTimeout)
+  async getFantLabResults(title, author, onProviderError) {
+    var books = await this.fantLab.search(title, author, this.#providerResponseTimeout, onProviderError)
     if (this.verbose) Logger.debug(`FantLab Book Search Results: ${books.length || 0}`)
     if (books.errorCode) {
+      onProviderError?.(Object.assign(new Error(`Provider search error ${books.errorCode}`), { code: books.errorCode }))
       Logger.error(`FantLab Search Error ${books.errorCode}`)
       return []
     }
@@ -161,10 +167,11 @@ class BookFinder {
   /**
    *
    * @param {string} search
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async getAudiobookCoversResults(search) {
-    const covers = await this.audiobookCovers.search(search, this.#providerResponseTimeout)
+  async getAudiobookCoversResults(search, onProviderError) {
+    const covers = await this.audiobookCovers.search(search, this.#providerResponseTimeout, onProviderError)
     if (this.verbose) Logger.debug(`AudiobookCovers Search Results: ${covers.length || 0}`)
     return covers || []
   }
@@ -172,10 +179,11 @@ class BookFinder {
   /**
    *
    * @param {string} title
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async getiTunesAudiobooksResults(title) {
-    return this.iTunesApi.searchAudiobooks(title, this.#providerResponseTimeout)
+  async getiTunesAudiobooksResults(title, onProviderError) {
+    return this.iTunesApi.searchAudiobooks(title, this.#providerResponseTimeout, onProviderError)
   }
 
   /**
@@ -184,11 +192,12 @@ class BookFinder {
    * @param {string} author
    * @param {string} asin
    * @param {string} provider
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async getAudibleResults(title, author, asin, provider) {
+  async getAudibleResults(title, author, asin, provider, onProviderError) {
     const region = provider.includes('.') ? provider.split('.').pop() : ''
-    const books = await this.audible.search(title, author, asin, region, this.#providerResponseTimeout)
+    const books = await this.audible.search(title, author, asin, region, this.#providerResponseTimeout, onProviderError)
     if (this.verbose) Logger.debug(`Audible Book Search Results: ${books.length || 0}`)
     if (!books) return []
     return books
@@ -200,14 +209,16 @@ class BookFinder {
    * @param {string} author
    * @param {string} isbn
    * @param {string} providerSlug
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async getCustomProviderResults(title, author, isbn, providerSlug) {
+  async getCustomProviderResults(title, author, isbn, providerSlug, onProviderError) {
     try {
       const books = await this.customProviderAdapter.search(title, author, isbn, providerSlug, 'book', this.#providerResponseTimeout)
       if (this.verbose) Logger.debug(`Custom provider '${providerSlug}' Search Results: ${books.length || 0}`)
       return books
     } catch (error) {
+      onProviderError?.(error)
       Logger.error(`Error searching Custom provider '${providerSlug}':`, error)
       return []
     }
@@ -368,7 +379,7 @@ class BookFinder {
    * @param {string} author
    * @param {string} isbn
    * @param {string} asin
-   * @param {{titleDistance:number, authorDistance:number, maxFuzzySearches:number}} options
+   * @param {{titleDistance?:number, authorDistance?:number, maxFuzzySearches?:number, onProviderError?:(error: Error) => void}} options
    * @returns {Promise<Object[]>}
    */
   async search(libraryItem, provider, title, author, isbn, asin, options = {}) {
@@ -380,7 +391,7 @@ class BookFinder {
 
     // Custom providers are assumed to be correct
     if (provider.startsWith('custom-')) {
-      return this.getCustomProviderResults(title, author, isbn, provider)
+      return this.getCustomProviderResults(title, author, isbn, provider, options.onProviderError)
     }
 
     if (!title) return books
@@ -394,7 +405,7 @@ class BookFinder {
 
     let actualTitleQuery = title
     let actualAuthorQuery = author
-    books = await this.runSearch(actualTitleQuery, actualAuthorQuery, provider, asin, maxTitleDistance, maxAuthorDistance)
+    books = await this.runSearch(actualTitleQuery, actualAuthorQuery, provider, asin, maxTitleDistance, maxAuthorDistance, options.onProviderError)
 
     if (!books.length && maxFuzzySearches > 0) {
       // Normalize title and author
@@ -422,7 +433,7 @@ class BookFinder {
           if (++numFuzzySearches > maxFuzzySearches) break loop_author
           actualTitleQuery = titleCandidate
           actualAuthorQuery = authorCandidate
-          books = await this.runSearch(actualTitleQuery, actualAuthorQuery, provider, asin, maxTitleDistance, maxAuthorDistance)
+          books = await this.runSearch(actualTitleQuery, actualAuthorQuery, provider, asin, maxTitleDistance, maxAuthorDistance, options.onProviderError)
           if (books.length) break loop_author
         }
       }
@@ -573,27 +584,28 @@ class BookFinder {
    * @param {string} asin only used for audible providers
    * @param {number} maxTitleDistance only used for openlibrary provider
    * @param {number} maxAuthorDistance only used for openlibrary provider
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async runSearch(title, author, provider, asin, maxTitleDistance, maxAuthorDistance) {
+  async runSearch(title, author, provider, asin, maxTitleDistance, maxAuthorDistance, onProviderError) {
     Logger.debug(`Book Search: title: "${title}", author: "${author || ''}", provider: ${provider}`)
 
     let books = []
 
     if (provider === 'google') {
-      books = await this.getGoogleBooksResults(title, author)
+      books = await this.getGoogleBooksResults(title, author, onProviderError)
     } else if (provider.startsWith('audible')) {
-      books = await this.getAudibleResults(title, author, asin, provider)
+      books = await this.getAudibleResults(title, author, asin, provider, onProviderError)
     } else if (provider === 'itunes') {
-      books = await this.getiTunesAudiobooksResults(title)
+      books = await this.getiTunesAudiobooksResults(title, onProviderError)
     } else if (provider === 'openlibrary') {
-      books = await this.getOpenLibResults(title, author, maxTitleDistance, maxAuthorDistance)
+      books = await this.getOpenLibResults(title, author, maxTitleDistance, maxAuthorDistance, onProviderError)
     } else if (provider === 'fantlab') {
-      books = await this.getFantLabResults(title, author)
+      books = await this.getFantLabResults(title, author, onProviderError)
     } else if (provider === 'audiobookcovers') {
-      books = await this.getAudiobookCoversResults(title)
+      books = await this.getAudiobookCoversResults(title, onProviderError)
     } else {
-      books = await this.getGoogleBooksResults(title, author)
+      books = await this.getGoogleBooksResults(title, author, onProviderError)
     }
 
     books.forEach((book) => {

@@ -20,6 +20,7 @@ const TaskManager = require('../managers/TaskManager')
  * @property {string} [author]
  * @property {string} [isbn] - This override is currently unused in Abs clients
  * @property {string} [asin] - This override is currently unused in Abs clients
+ * @property {(error: Error) => void} [onProviderError] Report failed requests even when the provider returns an empty list.
  * @property {boolean} [newItem] The scanner will emit the added item after matching.
  * @property {boolean} [overrideCover]
  * @property {boolean} [overrideDetails]
@@ -33,7 +34,7 @@ class Scanner {
    * @param {import('../routers/ApiRouter')} apiRouterCtx
    * @param {import('../models/LibraryItem')} libraryItem
    * @param {QuickMatchOptions} options
-   * @returns {Promise<{updated: boolean, libraryItem: Object}>}
+   * @returns {Promise<{updated?: boolean, libraryItem?: Object, match?: Object, warning?: string}>}
    */
   async quickMatchLibraryItem(apiRouterCtx, libraryItem, options = {}) {
     const provider = options.provider || 'google'
@@ -48,18 +49,23 @@ class Scanner {
 
     let updatePayload = {}
     let hasUpdated = false
+    let match
 
     if (libraryItem.isBook) {
       const searchISBN = options.isbn || libraryItem.media.isbn
       const searchASIN = options.asin || libraryItem.media.asin
 
-      const results = await BookFinder.search(libraryItem, provider, searchTitle, searchAuthor, searchISBN, searchASIN, { maxFuzzySearches: 2 })
+      const searchOptions = { maxFuzzySearches: 2 }
+      if (options.onProviderError) searchOptions.onProviderError = options.onProviderError
+      const results = await BookFinder.search(libraryItem, provider, searchTitle, searchAuthor, searchISBN, searchASIN, searchOptions)
       if (!results.length) {
         return {
           warning: `No ${provider} match found`
         }
       }
       const matchData = results[0]
+      // The saved metadata can differ from the selected result when overwrites are disabled.
+      if (options.newItem) match = { title: matchData.title, author: matchData.author, asin: matchData.asin }
 
       // Update cover if not set OR overrideCover flag
       if (matchData.cover && (!libraryItem.media.coverPath || options.overrideCover)) {
@@ -131,6 +137,7 @@ class Scanner {
     }
 
     return {
+      ...(match && { match }),
       updated: hasUpdated,
       libraryItem: libraryItem.toOldJSONExpanded()
     }

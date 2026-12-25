@@ -45,9 +45,10 @@ class GoogleBooks {
    * @param {string} title
    * @param {string} author
    * @param {number} [timeout] response timeout in ms
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    **/
-  async search(title, author, timeout = this.#responseTimeout) {
+  async search(title, author, timeout = this.#responseTimeout, onProviderError) {
     if (!timeout || isNaN(timeout)) timeout = this.#responseTimeout
 
     title = encodeURIComponent(title)
@@ -67,6 +68,7 @@ class GoogleBooks {
         return res.data.items
       })
       .catch((error) => {
+        onProviderError?.(error)
         Logger.error('[GoogleBooks] Volume search error', error.message)
         return []
       })

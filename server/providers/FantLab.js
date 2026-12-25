@@ -29,9 +29,10 @@ class FantLab {
    * @param {string} title
    * @param {string} author'
    * @param {number} [timeout] response timeout in ms
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    **/
-  async search(title, author, timeout = this.#responseTimeout) {
+  async search(title, author, timeout = this.#responseTimeout, onProviderError) {
     if (!timeout || isNaN(timeout)) timeout = this.#responseTimeout
 
     let searchString = encodeURIComponent(title)
@@ -48,19 +49,21 @@ class FantLab {
         return res.data || []
       })
       .catch((error) => {
+        onProviderError?.(error)
         Logger.error('[FantLab] search error', error.message)
         return []
       })
 
-    return Promise.all(items.map(async (item) => await this.getWork(item, timeout))).then((resArray) => resArray.filter(Boolean))
+    return Promise.all(items.map(async (item) => await this.getWork(item, timeout, onProviderError))).then((resArray) => resArray.filter(Boolean))
   }
 
   /**
    * @param {Object} item
    * @param {number} [timeout] response timeout in ms
+   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object>}
    **/
-  async getWork(item, timeout = this.#responseTimeout) {
+  async getWork(item, timeout = this.#responseTimeout, onProviderError) {
     if (!timeout || isNaN(timeout)) timeout = this.#responseTimeout
     const { work_id, work_type_id } = item
 
@@ -77,6 +80,7 @@ class FantLab {
         return resp.data || null
       })
       .catch((error) => {
+        onProviderError?.(error)
         Logger.error(`[FantLab] work info request for url "${url}" error`, error.message)
         return null
       })
