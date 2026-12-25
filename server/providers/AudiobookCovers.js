@@ -10,10 +10,9 @@ class AudiobookCovers {
    *
    * @param {string} search
    * @param {number} [timeout]
-   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<{cover: string}[]>}
    */
-  async search(search, timeout = this.#responseTimeout, onProviderError) {
+  async search(search, timeout = this.#responseTimeout) {
     if (!timeout || isNaN(timeout)) timeout = this.#responseTimeout
 
     const url = `https://api.audiobookcovers.com/cover/bytext/`
@@ -25,7 +24,6 @@ class AudiobookCovers {
       })
       .then((res) => res?.data || [])
       .catch((error) => {
-        onProviderError?.(error)
         Logger.error('[AudiobookCovers] Cover search error', error.message)
         return []
       })

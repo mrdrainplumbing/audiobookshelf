@@ -93,10 +93,9 @@ class Audible {
    * @param {string} asin
    * @param {string} region
    * @param {number} [timeout] response timeout in ms
-   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object>}
    */
-  asinSearch(asin, region, timeout = this.#responseTimeout, onProviderError) {
+  asinSearch(asin, region, timeout = this.#responseTimeout) {
     if (!asin) return null
     if (!timeout || isNaN(timeout)) timeout = this.#responseTimeout
 
@@ -114,7 +113,6 @@ class Audible {
       })
       .catch((error) => {
         Logger.error('[Audible] ASIN search error', error.message)
-        onProviderError?.(error)
         return null
       })
   }
@@ -126,10 +124,9 @@ class Audible {
    * @param {string} asin
    * @param {string} region
    * @param {number} [timeout] response timeout in ms
-   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  async search(title, author, asin, region, timeout = this.#responseTimeout, onProviderError) {
+  async search(title, author, asin, region, timeout = this.#responseTimeout) {
     if (region && !this.regionMap[region]) {
       Logger.error(`[Audible] search: Invalid region ${region}`)
       region = ''
@@ -138,12 +135,12 @@ class Audible {
 
     let items = []
     if (asin && isValidASIN(asin.toUpperCase())) {
-      const item = await this.asinSearch(asin, region, timeout, onProviderError)
+      const item = await this.asinSearch(asin, region, timeout)
       if (item) items.push(item)
     }
 
     if (!items.length && isValidASIN(title.toUpperCase())) {
-      const item = await this.asinSearch(title, region, timeout, onProviderError)
+      const item = await this.asinSearch(title, region, timeout)
       if (item) items.push(item)
     }
 
@@ -164,11 +161,10 @@ class Audible {
         })
         .then((res) => {
           if (!res?.data?.products) return []
-          return Promise.all(res.data.products.map((result) => this.asinSearch(result.asin, region, timeout, onProviderError)))
+          return Promise.all(res.data.products.map((result) => this.asinSearch(result.asin, region, timeout)))
         })
         .catch((error) => {
           Logger.error('[Audible] query search error', error.message)
-          onProviderError?.(error)
           return []
         })
     }

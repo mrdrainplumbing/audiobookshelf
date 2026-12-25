@@ -204,42 +204,15 @@ class LibraryItemScanner {
   }
 
   async autoMatchNewBook(item, library, scan) {
-    const provider = library.provider || 'google'
-    const label = (value) => String(value || 'unknown').replace(/[\r\n]+/g, ' ').slice(0, 300)
-    const source = `"${label(item.media.title || item.relPath)}" (item=${item.id}, provider=${label(provider)})`
-    const log = (level, message) => {
-      const line = `[AutoMatch] ${message}`
-      Logger[level](line)
-      scan.addLog(LogLevel[level.toUpperCase()], line)
-    }
+    if (library.settings.skipMatchingMediaWithAsin && item.media.asin) return
+    if (library.settings.skipMatchingMediaWithIsbn && item.media.isbn) return
 
-    if (library.settings.skipMatchingMediaWithAsin && item.media.asin) return log('info', `Skipped ${source} because it already has an ASIN`)
-    if (library.settings.skipMatchingMediaWithIsbn && item.media.isbn) return log('info', `Skipped ${source} because it already has an ISBN`)
-
-    log('info', `Matching ${source}`)
-    // Multiple candidates can fail in one lookup. Summarize without logging request URLs or headers.
-    let failures = 0
-    let lastFailure
-    const onProviderError = (error) => {
-      failures++
-      const status = error?.response?.status || error?.status
-      lastFailure = status ? `HTTP ${status}` : error?.code || error?.name || 'request error'
-    }
     try {
-      const result = await this.quickMatch(item, { provider, newItem: true, onProviderError })
-      if (failures) {
-        const outcome = result.warning ? 'No match returned' : 'Match returned despite errors'
-        log(result.warning ? 'error' : 'warn', `${outcome} for ${source}. Provider request failures: ${failures} (last: ${label(lastFailure)})`)
-      }
-      if (result.warning) {
-        if (!failures) log('warn', `No match for ${source}`)
-        return
-      }
-      const { title, author, asin } = result.match
-      log('info', `Matched ${source} to "${label(title)}" by ${label(author)} (ASIN=${label(asin)}, updated=${result.updated})`)
+      const result = await this.quickMatch(item, { provider: library.provider, newItem: true })
+      if (result.warning) scan.addLog(LogLevel.WARN, `Auto match "${item.relPath}": ${result.warning}`)
     } catch (error) {
       // The book is already saved. A provider failure must not interrupt the scan.
-      log('error', `Failed to match ${source}: ${label(error?.message || error)}`)
+      scan.addLog(LogLevel.WARN, `Auto match failed for "${item.relPath}": ${error.message}`)
     }
   }
 

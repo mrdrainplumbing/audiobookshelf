@@ -86,10 +86,9 @@ class iTunes {
    *
    * @param {iTunesSearchParams} options
    * @param {number} [timeout] response timeout in ms
-   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  search(options, timeout = this.#responseTimeout, onProviderError) {
+  search(options, timeout = this.#responseTimeout) {
     if (!options.term) {
       Logger.error('[iTunes] Invalid search options - no term')
       return []
@@ -113,7 +112,6 @@ class iTunes {
         return response.data.results || []
       })
       .catch((error) => {
-        onProviderError?.(error)
         Logger.error(`[iTunes] search request error`, error.message)
         return []
       })
@@ -170,11 +168,10 @@ class iTunes {
    *
    * @param {string} term
    * @param {number} [timeout] response timeout in ms
-   * @param {(error: Error) => void} [onProviderError]
    * @returns {Promise<Object[]>}
    */
-  searchAudiobooks(term, timeout = this.#responseTimeout, onProviderError) {
-    return this.search({ term, entity: 'audiobook', media: 'audiobook' }, timeout, onProviderError).then((results) => {
+  searchAudiobooks(term, timeout = this.#responseTimeout) {
+    return this.search({ term, entity: 'audiobook', media: 'audiobook' }, timeout).then((results) => {
       return results.map(this.cleanAudiobook.bind(this))
     })
   }
