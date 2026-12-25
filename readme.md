@@ -163,11 +163,8 @@ provider on new imports. This includes every book in an initial scan. The
 ISBN and ASIN skip rules and the server's overwrite preference apply. Scanning
 existing books does not run Quick Match. The switch defaults to off.
 
-The switch requires the matching React fork. With `audiobookshelf-client-react`
-beside this checkout, run `just docker-local` to build `audiobookshelf:local`
-from both working trees. The standard Docker build still uses the pinned upstream
-client. For a non-Docker build, run `just build-client` and set
-`REACT_CLIENT_PATH` to the absolute path of the client's `dist/client-react`.
+The GHCR image includes the React fork that provides this switch. A default
+local Docker build uses the pinned upstream client.
 
 ### Publishing the fork
 
